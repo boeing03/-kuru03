@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finez Honam - 통합 답사 관리 시스템</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+        
+        body { font-family: 'Inter', 'Noto Sans KR', sans-serif; background-color: #f8fafc; overflow-x: hidden; }
+        .mobile-container { max-width: 480px; min-height: 100vh; margin: 0 auto; background-color: #ffffff; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.05); position: relative; overflow: hidden; }
+        .finez-bg { position: absolute; inset: 0; background-image: linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px); background-size: 30px 30px; pointer-events: none; z-index: 0; }
+        .gradient-blob-1 { position: absolute; bottom: -50px; left: -100px; width: 350px; height: 350px; background: radial-gradient(circle, rgba(59, 130, 246, 0.12) 0%, rgba(255, 255, 255, 0) 70%); filter: blur(40px); pointer-events: none; z-index: 0; }
+        .gradient-blob-2 { position: absolute; top: 20%; right: -120px; width: 380px; height: 380px; background: radial-gradient(circle, rgba(249, 115, 22, 0.09) 0%, rgba(255, 255, 255, 0) 70%); filter: blur(40px); pointer-events: none; z-index: 0; }
+        .transition-finez { transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+
+        /* 0.3초 오답 고속 셰이크 애니메이션 */
+        @keyframes customShake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+        .shake-effect { animation: customShake 0.15s ease-in-out 2; }
+        /* 가차 룰렛 스핀 애니메이션 */
+        .gacha-roll { animation: pulse 0.1s infinite; }
+        /* 보물상자 활성화 펄스 효과 */
+        .treasure-glow { box-shadow: 0 0 20px 5px rgba(251, 191, 36, 0.35); animation: pulse 2s infinite; }
+    </style>
+</head>
+<body>
+
+    <div class="mobile-container flex flex-col justify-between relative bg-white">
+        <div class="finez-bg"></div><div class="gradient-blob-1"></div><div class="gradient-blob-2"></div>
+        
+        <div id="auth-screen" class="hidden flex-1 flex flex-col justify-between p-6 relative z-10">
+            <div class="flex justify-center mt-4">
+                <div class="flex items-center space-x-2">
+                    <div class="w-7 h-7 bg-blue-600 rounded-lg flex items-center justify-center shadow-md"><span class="text-white font-black text-sm tracking-tighter">F</span></div>
+                    <span class="font-extrabold text-slate-900 tracking-tight text-lg">Finez Honam</span>
+                </div>
+            </div>
+            <div class="flex-1 flex flex-col items-center justify-center my-auto px-2">
+                <div class="inline-flex items-center space-x-1.5 bg-slate-50 border border-slate-100 rounded-full px-3 py-1 mb-6 shadow-sm">
+                    <span class="w-1.5 h-1.5 bg-blue-600 rounded-full animate-pulse"></span><span class="text-xs font-semibold text-slate-600 tracking-tight">2026 History Race System</span>
+                </div>
+                <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight text-center leading-[1.25] mb-4">Your guide to effortless <br><span class="text-blue-600 bg-clip-text">history exploration</span></h1>
+                <p class="text-slate-500 text-sm text-center leading-relaxed max-w-[280px] mb-8">답사 전용 스마트 NFC 카드를 태그하여 호남권 역사 레이스에 입장하세요.</p>
+                <div class="w-full bg-slate-50 border border-slate-200/60 p-4 rounded-2xl flex flex-col items-center justify-center text-center space-y-2 shadow-inner">
+                    <div class="w-8 h-8 rounded-full border-2 border-slate-200 border-t-blue-600 animate-spin"></div>
+                    <p class="text-xs font-bold text-slate-400">스마트 NFC 카드 태그 대기 중...</p>
+                </div>
+            </div>
+            <div class="text-center text-[10px] text-slate-300 pb-2">© 2026 gTech Ads Integrated Solutions. All Rights Reserved.</div>
+        </div>
+
+        <div id="setup-screen" class="hidden flex-1 flex flex-col justify-between p-6 relative z-10">
+            <div class="flex justify-center mt-4">
+                <div class="flex items-center space-x-1.5"><div class="w-5 h-5 bg-blue-600 rounded-md flex items-center justify-center"><span class="text-white font-black text-xs">F</span></div><span class="font-bold text-slate-400 text-xs tracking-tight">Team Profile Setup</span></div>
+            </div>
+            <div class="flex-1 flex flex-col justify-center max-w-sm w-full mx-auto space-y-6">
+                <div class="text-center space-y-2"><h2 class="text-2xl font-black text-slate-900 tracking-tight">우리 팀 정보 등록 📝</h2><p class="text-xs text-slate-400">답사 레이스에서 사용할 조 이름과 조원 명단을 적어주세요.</p></div>
+                <div class="bg-white border border-slate-100 p-5 rounded-2xl shadow-sm space-y-4">
+                    <div class="space-y-1.5"><label class="text-[11px] font-bold text-blue-600 uppercase tracking-wider block">조 이름</label><input type="text" id="setup-team-input" class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none" placeholder="예: 1조 / 대동여지도조"></div>
+                    <div class="space-y-1.5"><label class="text-[11px] font-bold text-blue-600 uppercase tracking-wider block">참가 조원 명단</label><textarea id="setup-members-input" rows="3" class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 outline-none resize-none" placeholder="조원 이름을 쉼표(,)로 구분해서 적어주세요."></textarea></div>
+                </div>
+                <button onclick="saveTeamSetup()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-3.5 rounded-full text-xs shadow-md">설정 완료 및 레이스 시작하기 →</button>
+            </div>
+        </div>
+
+        <div id="loading-screen" class="hidden flex-1 flex flex-col items-center justify-center p-6 relative z-10 bg-white">
+            <div class="space-y-6 text-center flex flex-col items-center">
+                <div class="w-10 h-10 border-4 border-slate-100 border-t-blue-600 rounded-full animate-spin"></div>
+                <div class="space-y-1.5"><h3 class="text-base font-bold text-slate-900 tracking-tight" id="loading-title">위치 동기화 인프라 구성 중...</h3><p class="text-xs text-slate-400">남원·순천·구례 매치 서버에 보안 세션을 연결하고 있습니다.</p></div>
+            </div>
+        </div>
+
+        <div id="app-screen" class="hidden flex-1 flex flex-col relative z-10">
+            <header class="bg-white/80 backdrop-blur-md border-b border-slate-100 p-4 sticky top-0 z-20 flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <div class="w-6 h-6 bg-blue-600 rounded-md flex items-center justify-center"><span class="text-white font-black text-xs">F</span></div>
+                    <div><h2 class="font-bold text-slate-900 text-sm tracking-tight" id="user-info-text">1조</h2><p class="text-[10px] text-slate-400 -mt-0.5" id="user-members-text">조원 정보 로딩 중</p></div>
+                </div>
+                <div class="bg-blue-600 text-white px-4 py-1.5 rounded-full text-xs font-bold shadow-md">💰 <span id="user-score">0</span> PTS</div>
+            </header>
+
+            <div class="px-4 py-3 bg-white border-b border-slate-100 sticky top-[61px] z-20">
+                <div class="flex bg-slate-100/80 p-1 rounded-xl border border-slate-200/30">
+                    <button id="tab-quiz-btn" onclick="switchTab('quiz')" class="flex-1 py-2 text-center text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm">📝 퀴즈 매치</button>
+                    <button id="tab-rank-btn" onclick="switchTab('rank')" class="flex-1 py-2 text-center text-xs font-bold rounded-lg text-slate-500 hover:text-slate-900">🏆 실시간 리더보드</button>
+                </div>
+            </div>
+
+            <main class="flex-1 p-4 overflow-y-auto pb-24">
+                <div id="tab-quiz-content" class="space-y-4">
+                    <div class="flex space-x-2 overflow-x-auto pb-1">
+                        <button id="day1-btn" onclick="switchDay(1)" class="px-4 py-2 text-xs font-bold rounded-full bg-slate-900 text-white">1일차 코스</button>
+                        <button id="day2-btn" onclick="switchDay(2)" class="px-4 py-2 text-xs font-bold rounded-full bg-slate-100 text-slate-600">2일차 코스</button>
+                        <button id="day3-btn" onclick="switchDay(3)" class="px-4 py-2 text-xs font-bold rounded-full bg-slate-100 text-slate-600">3일차 코스</button>
+                    </div>
+                    <div id="quiz-list" class="space-y-3"></div>
+                </div>
+
+                <div id="tab-rank-content" class="hidden space-y-4">
+                    <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 p-5 rounded-3xl text-white shadow-xl">
+                        <p class="text-[11px] text-slate-400 font-medium tracking-wider uppercase">Current Match Leader</p>
+                        <h2 class="text-2xl font-black tracking-tight mt-1" id="top-team-text">1조 (0 PTS)</h2>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-100 divide-y divide-slate-50 shadow-sm" id="leaderboard-list"></div>
+                </div>
+            </main>
+        </div>
+
+        <div id="admin-screen" class="hidden flex-1 flex flex-col relative z-10 bg-slate-50">
+            <header class="bg-slate-900 text-white p-4 sticky top-0 z-20 flex flex-col space-y-3 shadow-md">
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center space-x-2">
+                        <div class="w-6 h-6 bg-red-500 rounded-md flex items-center justify-center"><span class="text-white font-black text-xs">A</span></div>
+                        <div><h2 class="font-bold text-sm tracking-tight">Finez Admin Control</h2><p class="text-[10px] text-red-400 -mt-0.5 animate-pulse">● 실시간 원격 관제 중</p></div>
+                    </div>
+                    <button onclick="clearAllData()" class="bg-red-600/30 text-[11px] font-bold px-2.5 py-1 rounded-full text-red-200">전체 데이터 리셋</button>
+                </div>
+                <div class="bg-slate-800 rounded-xl p-3 flex justify-between items-center border border-slate-700/60">
+                    <div><p class="text-xs font-bold text-slate-200">🌐 전체 위치 시뮬레이터 마스터 스위치</p><p class="text-[10px] text-slate-400">활성화 시 모든 조의 GPS 좌표 장벽이 무력화 통과됩니다.</p></div>
+                    <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="admin-mock-location-toggle" class="sr-only peer" checked onchange="syncLocationSimulatorState(this.checked)"><div class="w-9 h-5 bg-slate-600 rounded-full peer peer-checked:bg-emerald-500"></div></label>
+                </div>
+            </header>
+            <main class="flex-1 p-4 overflow-y-auto space-y-5">
+                <div class="space-y-2"><p class="text-xs font-bold text-slate-400 uppercase tracking-wider">조별 스코어 제어</p><div class="grid grid-cols-1 gap-2" id="admin-team-cards"></div></div>
+                <div class="space-y-2"><p class="text-xs font-bold text-slate-400 uppercase tracking-wider">장소별 통합 퀘스트 현황판</p><div class="bg-white rounded-2xl border border-slate-200/60 p-4 shadow-sm space-y-3" id="admin-quiz-matrix"></div></div>
+            </main>
+            
+            <div id="admin-photo-modal" class="hidden fixed inset-0 bg-slate-900/90 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden flex flex-col shadow-2xl">
+                    <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50"><span class="font-bold text-slate-900 text-sm" id="admin-photo-title">인증샷 심사</span><button onclick="closeAdminPhoto()" class="text-slate-400 text-xl font-bold">&times;</button></div>
+                    <div class="p-2 bg-slate-100 flex justify-center items-center min-h-[250px]"><img id="admin-photo-img" src="" class="max-h-[50vh] object-contain rounded-lg"></div>
+                    <div class="p-4 flex space-x-2 bg-white">
+                        <button id="admin-photo-reject-btn" class="flex-1 border border-rose-200 text-rose-600 py-3 rounded-xl font-bold text-xs hover:bg-rose-50">반려하기</button>
+                        <button id="admin-photo-approve-btn" class="flex-1 bg-emerald-500 text-white py-3 rounded-xl font-bold text-xs shadow-md">✅ 최종 승인</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="quiz-modal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl flex flex-col max-h-[85vh] border border-slate-100/50 relative">
+                
+                <div class="border-b border-slate-100 p-4 flex justify-between items-center bg-slate-50/50 sticky top-0 z-30">
+                    <div class="flex items-center space-x-2">
+                        <span id="modal-badge" class="bg-blue-50 text-blue-600 text-[10px] font-extrabold px-2.5 py-1 rounded-full">1일차</span>
+                        <h3 id="modal-location" class="font-bold text-slate-900 text-sm">장소명</h3>
+                    </div>
+                    <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl font-medium w-8 h-8 rounded-full flex items-center justify-center">&times;</button>
+                </div>
+                
+                <div class="p-5 flex-1 overflow-y-auto space-y-4">
+                    <div id="modal-lock-section" class="text-center py-6 px-2 space-y-4">
+                        <div class="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center mx-auto text-xl text-blue-600">📍</div>
+                        <div class="space-y-1">
+                            <p class="text-sm font-bold text-slate-900">도착 여부를 인증해 주세요</p>
+                            <p class="text-xs text-slate-400 leading-relaxed">목표 장소 반경 100m 이내에서 스마트폰 GPS 인증이 완료되어야 미션 메뉴가 해제됩니다.</p>
+                        </div>
+                        <button onclick="attemptLocationVerify()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-full text-xs shadow-md">현장 위치 인증하기</button>
+                    </div>
+
+                    <div id="modal-branch-section" class="hidden text-center py-4 px-2 space-y-4">
+                        <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-xl">🔓</div>
+                        <div class="space-y-1 mb-2">
+                            <p class="text-sm font-bold text-slate-900">위치 세션 보관 상태 유효</p>
+                            <p class="text-xs text-slate-400" id="modal-gps-timer">남은 인증 시간: 35분 00초</p>
+                        </div>
+                        <div class="grid grid-cols-1 gap-2.5 text-left">
+                            <button onclick="openQuizNavigationDashboard()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl text-xs flex justify-between items-center shadow-sm">
+                                <span>📝 역사 퀴즈 풀기 스테이지 (비순차 선택 탐색)</span><span>→</span>
+                            </button>
+                            <button id="branch-photo-btn" onclick="goToPhotoSection()" class="w-full bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-700 font-bold py-3.5 rounded-xl text-xs flex justify-between items-center">
+                                <span>📸 답사 현장 인증샷 제출하기</span><span>→</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="modal-quiz-nav-section" class="hidden space-y-3">
+                        <div class="bg-slate-50 border border-slate-100 p-3 rounded-xl"><p class="text-xs text-slate-700 font-bold">🎯 문제 선택 대시보드</p><p class="text-[11px] text-slate-400 mt-0.5">원하는 단계를 먼저 터치해서 해결할 수 있으며 모르는 문제는 건너뛰었다가 나중에 다시 진입해 풀 수 있습니다.</p></div>
+                        <div id="quiz-step-buttons-grid" class="grid grid-cols-1 gap-2"></div>
+                        <button onclick="showChoiceSection()" class="w-full border border-slate-200 text-slate-500 font-bold py-2.5 rounded-xl text-xs mt-2">← 이전 미션 메뉴로</button>
+                    </div>
+
+                    <div id="modal-quiz-section" class="hidden space-y-4">
+                        <div class="bg-slate-50 border border-slate-100 p-4 rounded-2xl">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-[10px] font-bold text-blue-600 uppercase tracking-wider" id="modal-quiz-step-indicator">1 / 4 단계 문항</span>
+                                <span class="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded" id="modal-attempts-left">기회: 2회</span>
+                            </div>
+                            <p class="text-slate-900 text-sm font-medium leading-relaxed" id="modal-question"></p>
+                        </div>
+                        <div id="modal-hint-box" class="hidden bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium p-3 rounded-xl flex items-start space-x-2">
+                            <span>💡 <b>역사 힌트 카드:</b></span> <span id="modal-hint-text">힌트 내용이 노출됩니다.</span>
+                        </div>
+                        <div id="modal-options" class="space-y-2"></div>
+                        <div class="flex space-x-2 pt-2">
+                            <button onclick="openQuizNavigationDashboard()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2.5 rounded-xl text-xs text-center">↩ 목록(목차)으로 돌아가기</button>
+                        </div>
+                    </div>
+
+                    <div id="modal-photo-section" class="hidden space-y-4 flex flex-col items-center">
+                        <div class="text-left w-full"><p class="text-slate-800 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-0.5">Photo Mission</p><p class="text-slate-900 text-sm font-medium leading-relaxed">현장을 증명할 수 있는 인증 사진을 찍어 보관함에 업로드해 주세요.</p></div>
+                        <div onclick="triggerFilePicker()" id="photo-box-container" class="w-full h-44 border-2 border-dashed border-slate-200 hover:border-blue-400 bg-slate-50 rounded-2xl flex flex-col items-center justify-center cursor-pointer overflow-hidden relative">
+                            <div class="text-center space-y-1.5" id="photo-box-prompt"><div class="text-2xl text-slate-400 font-light">+</div><div class="text-[11px] text-slate-400 font-medium">카메라 촬영 / 사진 파일 선택</div></div>
+                            <img id="photo-box-preview" class="hidden w-full h-full object-cover absolute inset-0">
+                        </div>
+                        <input type="file" id="photo-hidden-file" accept="image/*" class="hidden" onchange="loadPhotoPreview(event)">
+                        <div class="flex justify-between items-center w-full pt-2">
+                            <button onclick="backToChoice()" class="text-xs text-slate-400 hover:text-slate-600 font-bold">← 미션 선택으로</button>
+                            <button onclick="submitPhotoMission()" class="bg-blue-600 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm">사진 인증 제출하기</button>
+                        </div>
+                    </div>
+
+                    <div id="modal-gacha-section" class="hidden w-full text-center py-6 space-y-5">
+                        <div class="text-xs font-bold text-blue-600 uppercase tracking-wider animate-bounce">🎰 보물상자 보상 등급 추첨 중 🎰</div>
+                        <div class="bg-slate-950 text-white rounded-2xl py-8 px-4 font-mono border-4 border-slate-800 shadow-inner overflow-hidden relative">
+                            <div id="gacha-slot-tier" class="text-2xl font-black tracking-tight">일반 보상</div>
+                            <div id="gacha-slot-pts" class="text-4xl font-black text-amber-400 mt-2 tracking-wide animate-pulse">0 PTS</div>
+                        </div>
+                        <p class="text-xs text-slate-400">데이터 노드 무결성 추첨 중입니다...</p>
+                        <button id="gacha-confirm-btn" onclick="confirmGachaReward()" class="hidden w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl text-xs shadow-md">
+                            메인 화면으로 돌아가기 🎁
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const defaultUsersDB = {
+            "token_kim123": { id: "user_1", defaultName: "1조", team: "1조", members: "", score: 0, solved: [], failedAttempts: {}, photoStatus: {}, photoData: {}, photoVerified: {}, isConfigured: false },
+            "token_lee456": { id: "user_2", defaultName: "2조", team: "2조", members: "", score: 0, solved: [], failedAttempts: {}, photoStatus: {}, photoData: {}, photoVerified: {}, isConfigured: false },
+            "token_park789": { id: "user_3", defaultName: "3조", team: "3조", members: "", score: 0, solved: [], failedAttempts: {}, photoStatus: {}, photoData: {}, photoVerified: {}, isConfigured: false }
+        };
+
+        let usersDB = {...defaultUsersDB};
+        let isAdmin = false;
+
+        const coursesDB = {
+            "course_01": { name: "남원 유곡리와 두락리 고분군", lat: 35.507804, lng: 127.620780, day: 1 },
+            "course_02": { name: "실상사", lat: 35.418720, lng: 127.637634, day: 1 },
+            "course_03": { name: "광한루", lat: 35.403463, lng: 127.379389, day: 1 },
+            "course_04": { name: "순천왜성", lat: 34.907955, lng: 127.581435, day: 2 },
+            "course_05": { name: "송광사", lat: 35.002152, lng: 127.275921, day: 2 },
+            "course_06": { name: "낙안읍성", lat: 34.907310, lng: 127.341130, day: 2 },
+            "course_07": { name: "화엄사", lat: 35.256045, lng: 127.496933, day: 3 },
+            "course_08": { name: "석주관성", lat: 35.200391, lng: 127.568171, day: 3 }
+        };
+
+        const quizzesDB = [
+            // 1일차 남원
+            { id: "quiz_01_1", course: "course_01", step: 1, question: "이 고분에서 발견된 가야이외의 양식을 가진 나라는 어디일까요?", options: ["돌궐", "백제", "신라", "왜"], answer: "백제", points: 20, hint: "웅진 및 사비 성곽 시절 청자 계열 조형과 관각 부장품 양식을 지닌 나라입니다." },
+            { id: "quiz_01_2", course: "course_01", step: 2, question: "유곡리와 두락리 고분군은 고대 역사상 어떤 세력권에 주로 속해있던 무덤군일까요?", options: ["고구려", "가야", "신라", "마한"], answer: "가야", points: 20, hint: "연맹 체제 형태의 6개국 철기 중심 연합 국가 세력입니다." },
+            { id: "quiz_01_3", course: "course_01", step: 3, question: "이 고분군을 포함한 한국의 '가야고분군' 전체가 유네스코 세계유산에 최종 등재된 해는 언제일까요?", options: ["2020년", "2021년", "2022년", "2023년"], answer: "2023년", points: 20, hint: "가장 최근 가을 시즌에 기쁜 등재 소식이 전해진 연도입니다." },
+            { id: "quiz_01_4", course: "course_01", step: 4, question: "이 고분군 발굴 조사 당시 대량으로 출토되어 가야 고유의 정체성을 증명해 준 핵심 유물 유형은?", options: ["가야 토기 및 철기 무구류", "청자 양식 주전자", "금동미륵보살반가사유상", "돌무지무덤 벽화 편"], answer: "가야 토기 및 철기 무구류", points: 20, hint: "이 나라 세력은 뛰어난 철기 다루는 기술과 독창적인 토기 굽는 능력을 보였습니다." },
+            { id: "quiz_02_1", course: "course_02", step: 1, question: "선종 불교의 흐름 속에서 지리산 자락에 자리 잡은 이곳 실상사는 선종의 무엇 중 하나일까요?", options: ["구산선문", "송성문", "영웅문", "광화문"], answer: "구산선문", points: 40, hint: "신라 말기 개창된 아홉 개의 선종 명산 사찰 가람 계보를 의미합니다." },
+            { id: "quiz_02_2", course: "course_02", step: 2, question: "실상사 보광전 앞마당에 동쪽과 서쪽으로 나란히 대칭을 이루며 서 있는 보물 삼층석탑의 총 개수는?", options: ["1개", "2개", "3개", "4개"], answer: "2개", points: 40, hint: "동탑과 서탑이 마주 보고 쌍둥이처럼 서 있습니다." },
+            { id: "quiz_02_3", course: "course_02", step: 3, question: "신라 후기 구산선문 중 가장 먼저 문을 열어 '실상산문'을 개창한 고승은 누구일까요?", options: ["의상대사", "원효대사", "홍척국사", "도선국사"], answer: "홍척국사", points: 40, hint: "당나라 서명사에서 지장대사에게 법을 배우고 돌아와 법을 전파한 인물입니다." },
+            { id: "quiz_02_4", course: "course_02", step: 4, question: "실상사 약사전에 안치된 보물 제41호 불상으로, 통일신라 후기의 뛰어난 주조 기술을 보여주는 이 불상의 주재료는?", options: ["나무(목조)", "돌(석조)", "철(철조)", "구리(동조)"], answer: "철(철조)", points: 40, hint: "신라 말 고려 초 지방 호족들의 성장을 배경으로 유행한 거대한 금속 불상 재질입니다." },
+            { id: "quiz_03_1", course: "course_03", step: 1, question: "이곳 광한루원을 배경으로 하여 이몽룡과 성춘향의 신분을 초월한 사랑을 다룬 대표적인 고전 소설은?", options: ["춘향전", "홍길동전", "서동요", "응답하라 1810"], answer: "춘향전", points: 40, hint: "판소리계 소설로 남원 부사의 아들과 퇴기의 딸이 엮어가는 이야기입니다." },
+            { id: "quiz_03_2", course: "course_03", step: 2, question: "조선 세종 시절 영의정 황희가 남원으로 유배 왔을 때 처음 세웠던 광한루의 최초 명칭은 무엇이었을까요?", options: ["해학루", "광통루", "통루원", "황희각"], answer: "광통루", points: 40, hint: "당시 남원 광통방에 세워졌던 누각이라 이름 붙은 지명 유래 명칭입니다." },
+            { id: "quiz_03_3", course: "course_03", step: 3, question: "정원 내 은하수를 상징하는 호수를 가로지르며, 견우와 직녀의 설화 모티브를 따서 만든 아름다운 돌다리의 이름은?", options: ["오작교", "징검다리", "월영교", "수표교"], answer: "오작교", points: 40, hint: "칠월칠석날 까마귀와 까치가 모여 만드는 은하수 다리 명칭입니다." },
+            { id: "quiz_03_4", course: "course_03", step: 4, question: "춘향전에서 이몽룡이 광한루에 올랐다가 멀리서 성춘향이 이것을 타는 모습을 보고 첫눈에 반하게 되는데, 이 민속놀이는?", options: ["널뛰기", "그네타기", "투호놀이", "윷놀이"], answer: "그네타기", points: 40, hint: "단오절날 아녀자들이 공중에 몸을 날리며 디디고 서서 구르는 전통 놀이입니다." },
+            // 2일차 순천
+            { id: "quiz_04_1", course: "course_04", step: 1, question: "이 성은 7년간의 전쟁 중 왜군이 호남 진출 거점을 확보하고 방어하기 위해 축조한 어느 시기의 성일까요?", options: ["임진왜란 초기", "정유재란", "삼포왜란", "을묘왜변"], answer: "정유재란", points: 30, hint: "선조 30년 왜군이 다시 침략해 일으킨 전쟁기 시기입니다." },
+            { id: "quiz_04_2", course: "course_04", step: 2, question: "정유재란 당시 이 순천왜성을 견고하게 쌓고 최후까지 격렬하게 버텼던 왜군의 선봉장 장수는 누구일까요?", options: ["도요토미 히데요시", "고니시 유키나가", "가토 기요마사", "와키자카 야스하루"], answer: "고니시 유키나가", points: 30, hint: "임진왜란 당시 제1군 사령관이자 가톨릭 신자로 세례명 아우구스티노인 인물입니다." },
+            { id: "quiz_04_3", course: "course_04", step: 3, question: "순천왜성에 고립된 왜군을 격퇴하기 위해 조·명 연합군이 바다와 육지에서 합동으로 펼친 격렬한 공방전 전투의 이름은?", options: ["왜성성곽전", "왜교성 전투", "벽파진 전투", "진주성 전투"], answer: "왜교성 전투", points: 30, hint: "순천 검단산성과 앞바다 장도를 연결하는 가교 다리 근방 지명에서 유래했습니다." },
+            { id: "quiz_04_4", course: "course_04", step: 4, question: "왜교성전투 당시 수로를 완전히 봉쇄하여 왜군의 퇴로를 차단하고 아울러 명나라 수군을 설득해 연합 작전을 이끈 명장은?", options: ["이순신 장군", "권율 장군", "곽재우 장군", "김시민 장군"], answer: "이순신 장군", points: 30, hint: "필사즉생 필생즉사의 정신으로 조선 바다를 지킨 삼도수군통제사입니다." },
+            { id: "quiz_05_1", course: "course_05", step: 1, question: "이곳은 무엇을 모시고 있는 삼보사찰일까요?", options: ["부처", "불경", "스님", "탑"], answer: "스님", points: 30, hint: "승가 불교 계보를 의미하는 글자이자 훌륭한 큰스님들을 대거 배출하여 붙은 사찰 격식 명칭입니다." },
+            { id: "quiz_05_2", course: "course_05", step: 2, question: "고려 후기 결사 운동인 정혜결사를 제창하여 타락한 불교계를 바로잡고 송광사를 중심 도량으로 삼은 고승은?", options: ["의천", "지눌", "일연", "요세"], answer: "지눌", points: 30, hint: "돈오점수와 정혜쌍수를 설파하며 조계종의 기틀을 확립한 국사입니다." },
+            { id: "quiz_05_3", course: "course_05", step: 3, question: "송광사가 위치해 있으며, 수많은 사찰과 고승들을 품어 승보 불교 문화의 메카가 된 순천의 유명한 산 이름은?", options: ["지리산", "조계산", "무등산", "내장산"], answer: "조계산", points: 30, hint: "선종 종파의 총본산 이름과 맥을 같이 하는 산 이름입니다." },
+            { id: "quiz_05_4", course: "course_05", step: 4, question: "송광사가 한국 불교의 으뜸인 '승보사찰'로 추앙받게 된 배경에는 역사상 총 몇 명의 국사를 배출했기 때문일까요?", options: ["3명", "9명", "16명", "21명"], answer: "16명", points: 30, hint: "15명을 넘어 17명 바로 직전 숫자에 도달하는 훌륭한 성사 계보 수치입니다." },
+            { id: "quiz_06_1", course: "course_06", step: 1, question: "조선 시대 성곽 배치 연구의 보물로, 현재 원형 보존이 잘 된 3대 읍성에 포함되지 않는 성곽은 어느 것일까요?", options: ["부산 동래읍성", "순천 낙안읍성", "서산 해미읍성", "고창 고창읍성"], answer: "부산 동래읍성", points: 30, hint: "일제강점기와 근대화 도시 개발 구역 팽창 과정에서 성벽이 거의 훼손된 경상도 권역 성곽입니다." },
+            { id: "quiz_06_2", course: "course_06", step: 2, question: "낙안읍성 성곽 내부 마을에 실제 주민들이 조상 대대로 거주하며 원형을 지켜온 민가의 주된 지붕 양식 구조는?", options: ["기와집", "초가집", "너와집", "굴피집"], answer: "초가집", points: 30, hint: "벼이삭 줄기인 볏짚을 엮어 얹은 백성들의 서정적인 지붕 형태입니다." },
+            { id: "quiz_06_3", course: "course_06", step: 3, question: "조선 인조 시절 낙안군수로 부임하여 기존의 토성을 튼튼한 석성(石城) 구조로 대대적으로 개축한 인물은?", options: ["임경업 장군", "남이 장군", "신립 장군", "김종서 장군"], answer: "임경업 장군", points: 30, hint: "친명배금 정책 속에서 무장으로 활약하며 소설로도 널리 알려진 비운의 명장입니다." },
+            { id: "quiz_06_4", course: "course_06", step: 4, question: "마을 전체를 타원형으로 포근하게 감싸고 있는 낙안읍성 돌성벽의 전체 둘레 길이는 대략 얼마일까요?", options: ["약 500m", "약 1,400m", "약 3,000m", "약 5,000m"], answer: "약 1,400m", points: 30, hint: "1킬로미터(km)를 조금 넘겨 400m가량 더 뻗어나가는 규모입니다." },
+            // 3일차 구례
+            { id: "quiz_07_1", course: "course_07", step: 1, question: "원래 이곳 화엄사는 신라 불교의 사상적 기틀을 닦기 위해 무슨 종파를 중심으로 개창되었을까요?", options: ["태고종", "조계종", "화엄종", "천태종"], answer: "화엄종", points: 35, hint: "의상대사가 개창하고, 모든 존재가 유기적으로 연결되어 조화를 이룬다는 일승법계 의리 사상입니다." },
+            { id: "quiz_07_2", course: "course_07", step: 2, question: "화엄사 각황전 앞마당에 당당히 서 있으며, 동양 최대 규모이자 통일신라 불교 석조예술의 정수로 꼽히는 국보는?", options: ["사사자 삼층석탑", "석조여래좌상", "화엄사 각황전 앞 석등", "당간지주 옥개석"], answer: "화엄사 각황전 앞 석등", points: 35, hint: "어두운 밤을 밝히는 불교식 석조 등불 조형물 기둥입니다." },
+            { id: "quiz_07_3", course: "course_07", step: 3, question: "사적기에 따르면 연기조사가 544년에 대웅상적광전을 지으며 개산했다고 전해지는데, 이 당시는 고대 어느 시대일까요?", options: ["고구려", "백제", "신라", "통일신라"], answer: "백제", points: 35, hint: "성왕 22년 시절 사비 천도를 단행하며 불교 문화를 융성케 하던 남서부 왕조 국가 시기입니다." },
+            { id: "quiz_07_4", course: "course_07", step: 4, question: "국보와 보물이 가득한 대가람 화엄사가 포근히 안겨 명산의 정기를 뿜어내고 있는 호남 국립공원 1호 산은?", options: ["지리산", "내장산", "덕유산", "월출산"], answer: "지리산", points: 35, hint: "천왕봉 노고단, 반야봉을 품은 어머니의 산이라 불리는 영산입니다." },
+            { id: "quiz_08_1", course: "course_08", step: 1, question: "정유재란 당시 구례 석주관성을 사수하다 왜군에 맞서 장렬히 순절한 7명의 의병장과 현지 백성들을 기리는 무덤은?", options: ["칠의사묘", "만인의총", "금산 일백의총", "사명대사총"], answer: "칠의사묘", points: 30, hint: "일곱 명의 의로운 열사 장수들의 묘역이라는 한자식 사당 이름입니다." },
+            { id: "quiz_08_2", course: "course_08", step: 2, question: "석주관성이 영남에서 호남으로 진입하는 철벽 요새가 될 수 있도록 성곽 바로 옆을 굽이쳐 흐르는 호남의 젖줄은?", options: ["낙동강", "섬진강", "영산강", "금강"], answer: "섬진강", points: 30, hint: "두꺼비 '섬(蟾)' 자를 쓰며 모래가 곱고 경치가 수려하여 구례와 하동을 적시는 푸른 강입니다." },
+            { id: "quiz_08_3", course: "course_08", step: 3, question: "조선 시대에 국경 지대가 아닌 내륙 전라 우도 길목에 축조된 이 석주관성은 구조상 주로 어떤 역할을 하던 성곽일까요?", options: ["지방관아 읍성", "행궁 임시 방어성", "관문 방어 산성", "왜구 전용 평지성"], answer: "관문 방어 산성", points: 30, hint: "험준한 고갯길 좁은 협곡 목을 가로질러 적의 통행을 틀어막기 위해 구축한 군사 요새 요격 성벽입니다." },
+            { id: "quiz_08_4", course: "course_08", step: 4, question: "석주관성 전투 당시 격렬한 항전을 펼치던 의병들과 연대하여 격전을 벌인 주변 사찰의 의승병 군대는 어느 사찰 소속일까요?", options: ["화엄사 승병", "송광사 승병", "실상사 승병", "연곡사 승병"], answer: "화엄사 승병", points: 30, hint: "구례 지리산 자락의 가장 거대한 대가람 사찰로, 전쟁 당시 사찰 전체가 소실되는 피해를 본 호국 도량입니다." }
+        ];
+
+        const gachaTiers = [
+            { name: "불운 보상", points: 1, color: "text-red-500", pct: 1 },
+            { name: "일반 보상", points: 30, color: "text-slate-400", pct: 50 },
+            { name: "우수 보상", points: 50, color: "text-blue-500", pct: 30 },
+            { name: "최우수 보상", points: 70, color: "text-indigo-500", pct: 10 },
+            { name: "대박 보상", points: 80, color: "text-orange-500", pct: 8 },
+            { name: "초대박 잭팟", points: 100, color: "text-amber-500 font-black tracking-widest", pct: 1 }
+        ];
+
+        let usersDB = {...defaultUsersDB}, isAdmin = false;
+
+        function initData() {
+            const savedDB = localStorage.getItem("quiz_users_db");
+            if (savedDB) {
+                try { usersDB = JSON.parse(savedDB); } catch(e) { usersDB = {...defaultUsersDB}; }
+            } else { localStorage.setItem("quiz_users_db", JSON.stringify(usersDB)); }
+
+            Object.keys(usersDB).forEach(key => {
+                let u = usersDB[key];
+                if (!u.failedAttempts || typeof u.failedAttempts !== 'object') u.failedAttempts = {};
+                if (!u.photoStatus || typeof u.photoStatus !== 'object') u.photoStatus = {};
+                if (!u.photoData || typeof u.photoData !== 'object') u.photoData = {};
+                if (!u.photoVerified || typeof u.photoVerified !== 'object') u.photoVerified = {};
+                if (!Array.isArray(u.solved)) u.solved = [];
+            });
+            const savedGps = localStorage.getItem("gps_verified_quizzes");
+            if (savedGps) locationVerifiedQuizzes = JSON.parse(savedGps);
+        }
+
+        function checkGpsSessionValid(courseId) {
+            const timestamp = locationVerifiedQuizzes[courseId];
+            if (!timestamp) return false;
+            return (Date.now() - timestamp) < 2100000; 
+        }
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === "quiz_users_db") {
+                usersDB = JSON.parse(e.newValue);
+                if (isAdmin) renderAdminDashboard();
+                else if (currentUser) { currentUser = usersDB[currentToken]; updateHeaderUI(); renderQuizList(); }
+                renderLeaderboard();
+            }
+            if (e.key === "gps_verified_quizzes") {
+                locationVerifiedQuizzes = JSON.parse(e.newValue);
+                if (!isAdmin && currentUser) renderQuizList();
+            }
+        });
+
+        function checkAuthentication() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const token = urlParams.get('token');
+            
+            // 실전 배포를 위한 가상 GPS 테스트 캐시 강제 수동 무력화
+            localStorage.setItem("global_mock_location", "false");
+
+            if (token === 'admin_secret') {
+                isAdmin = true; hideAllScreens(); document.getElementById("admin-screen").classList.remove("hidden"); renderAdminDashboard();
+            } else if (token && usersDB[token]) {
+                isAdmin = false; currentToken = token; currentUser = usersDB[token];
+                
+                // ★ 17세대 설계 반영: 여러 기기 비교 검증용 Profile 설정 진입 강제 복구 유지 ★
+                if (!currentUser.isConfigured) {
+                    hideAllScreens(); document.getElementById("setup-screen").classList.remove("hidden");
+                    document.getElementById("setup-team-input").value = currentUser.team;
+                } else { triggerLoadingSequence(); }
+            } else { hideAllScreens(); document.getElementById("auth-screen").classList.remove("hidden"); }
+        }
+
+        function hideAllScreens() {
+            document.getElementById("auth-screen").classList.add("hidden"); document.getElementById("setup-screen").classList.add("hidden");
+            document.getElementById("loading-screen").classList.add("hidden"); document.getElementById("app-screen").classList.add("hidden");
+            document.getElementById("admin-screen").classList.add("hidden");
+        }
+
+        function triggerLoadingSequence() {
+            hideAllScreens(); document.getElementById("loading-screen").classList.remove("hidden");
+            setTimeout(() => { document.getElementById("loading-title").innerText = "조원 데이터 맵핑 인프라 동기화..."; }, 600);
+            setTimeout(() => {
+                hideAllScreens(); document.getElementById("app-screen").classList.remove("hidden");
+                updateHeaderUI(); switchDay(currentSelectedDay); renderLeaderboard();
+            }, 1200);
+        }
+
+        function saveTeamSetup() {
+            const teamInput = document.getElementById("setup-team-input").value.trim();
+            const membersInput = document.getElementById("setup-members-input").value.trim();
+            if (!teamInput) { alert("우리 조 이름을 입력해 주세요!"); return; }
+            currentUser.team = teamInput; currentUser.members = membersInput ? membersInput : "등록된 조원 없음";
+            currentUser.isConfigured = true; usersDB[currentToken] = currentUser;
+            saveAndSync(); triggerLoadingSequence();
+        }
+
+        /* ================= 관리자 관제 데스크 (운영용 유지) ================= */
+        function renderAdminDashboard() {
+            const teamCardContainer = document.getElementById("admin-team-cards"); teamCardContainer.innerHTML = "";
+            Object.keys(usersDB).forEach(token => {
+                const user = usersDB[token]; const card = document.createElement("div");
+                card.className = "bg-white p-4 rounded-2xl border border-slate-200/70 shadow-sm space-y-2";
+                let pendingCount = 0;
+                Object.values(user.photoStatus).forEach(status => { if(status === 'pending') pendingCount++; });
+                let alertBadge = pendingCount > 0 ? `<span class="bg-rose-500 text-white text-[10px] px-2 py-0.5 rounded-full ml-2 animate-pulse">심사요청 ${pendingCount}건</span>` : "";
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div><h4 class="font-bold text-slate-900 text-sm">${user.team} ${alertBadge}</h4><p class="text-[11px] text-slate-500 bg-slate-50 px-2 py-1 rounded-md mt-1 font-medium">👥 조원: ${user.members}</p></div>
+                        <span class="text-xs font-black text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">${user.score} PTS</span>
+                    </div>
+                    <div class="flex justify-between items-center pt-1 border-t border-slate-50">
+                        <p class="text-[10px] text-slate-400">맞힌 문항: ${user.solved.length}개</p>
+                        <div class="flex space-x-1">
+                            <button onclick="adjustAdminScore('${token}', 10)" class="bg-slate-900 text-white font-bold px-2 py-1 rounded text-[10px]">+10</button>
+                            <button onclick="adjustAdminScore('${token}', -10)" class="bg-slate-100 text-slate-600 font-bold px-2 py-1 rounded text-[10px] border">-10</button>
+                        </div>
+                    </div>`;
+                teamCardContainer.appendChild(card);
+            });
+
+            const matrixContainer = document.getElementById("admin-quiz-matrix"); matrixContainer.innerHTML = "";
+            Object.keys(coursesDB).forEach(courseId => {
+                const course = coursesDB[courseId]; const quizRow = document.createElement("div");
+                quizRow.className = "border-b border-slate-100 pb-3 last:border-0 last:pb-0";
+                let teamStatusHTML = "";
+                Object.keys(usersDB).forEach(token => {
+                    const user = usersDB[token]; const subQuizzes = quizzesDB.filter(q => q.course === courseId);
+                    let solvedCount = 0, lockedCount = 0;
+                    subQuizzes.forEach(q => { if(user.solved.includes(q.id)) solvedCount++; if((user.failedAttempts[q.id]||0) >= 2) lockedCount++; });
+                    let quizBadge = `<span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">퀴즈 ${solvedCount}/4 ${lockedCount > 0 ? `(🔒${lockedCount})` : ''}</span>`;
+                    
+                    let pStatus = user.photoStatus[courseId];
+                    let photoBadge = `<span class="text-[10px] bg-slate-50 text-slate-300 px-1.5 py-0.5 rounded">사진 미등록</span>`;
+                    if (pStatus === 'pending') photoBadge = `<button onclick="openAdminPhotoModal('${token}', '${courseId}')" class="text-[10px] bg-rose-50 border border-rose-200 text-rose-600 font-bold px-1.5 py-0.5 rounded animate-pulse">📸 승인 대기</button>`;
+                    else if (pStatus === 'approved') photoBadge = `<span class="text-[10px] bg-blue-50 text-blue-600 font-bold px-1.5 py-0.5 rounded">✅ 승인됨</span>`;
+                    else if (pStatus === 'claimed') photoBadge = `<span class="text-[10px] bg-emerald-50 text-emerald-600 font-bold px-1.5 py-0.5 rounded">🎁 상자개봉</span>`;
+
+                    teamStatusHTML += `
+                        <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-50 last:border-0">
+                            <span class="text-slate-700 font-bold">${user.team}</span>
+                            <div class="flex items-center space-x-2">${quizBadge} ${photoBadge}</div>
+                        </div>`;
+                });
+                quizRow.innerHTML = `
+                    <div class="flex justify-between items-center mb-1.5 bg-slate-50 p-1.5 rounded-lg border border-slate-100"><span class="text-xs font-black text-slate-800">${course.day}일차 - ${course.name}</span></div>
+                    <div class="p-1 px-2">${teamStatusHTML}</div>`;
+                matrixContainer.appendChild(quizRow);
+            });
+        }
+
+        function openAdminPhotoModal(token, courseId) {
+            const user = usersDB[token]; const imgData = user.photoData[courseId];
+            document.getElementById("admin-photo-title").innerText = `${user.team} - 인증샷 원격 검수`;
+            document.getElementById("admin-photo-img").src = imgData || "";
+            document.getElementById("admin-photo-modal").classList.remove("hidden");
+
+            document.getElementById("admin-photo-approve-btn").onclick = function() {
+                usersDB[token].photoStatus[courseId] = 'approved'; saveAndSync(); closeAdminPhoto();
+            };
+            document.getElementById("admin-photo-reject-btn").onclick = function() {
+                usersDB[token].photoStatus[courseId] = null; usersDB[token].photoData[courseId] = null; saveAndSync(); closeAdminPhoto();
+            };
+        }
+        function closeAdminPhoto() { document.getElementById("admin-photo-modal").classList.add("hidden"); }
+        function adjustAdminScore(token, amount) { usersDB[token].score += amount; saveAndSync(); }
+
+        function syncLocationSimulatorState(checked) {
+            localStorage.setItem("global_mock_location", checked ? "true" : "false");
+            const st2 = document.getElementById("admin-mock-location-toggle");
+            if(st2) st2.checked = checked;
+            saveAndSync();
+        }
+
+        /* ================= 학생용 일반 엔진 대시보드 기어 ================= */
+        function renderQuizList() {
+            const container = document.getElementById("quiz-list"); container.innerHTML = "";
+            Object.keys(coursesDB).forEach(courseId => {
+                const course = coursesDB[courseId]; if (course.day !== currentSelectedDay) return;
+
+                const subQuizzes = quizzesDB.filter(q => q.course === courseId);
+                let solvedCount = 0, lockedCount = 0;
+                subQuizzes.forEach(q => { if (currentUser.solved.includes(q.id)) solvedCount++; if ((currentUser.failedAttempts[q.id] || 0) >= 2) lockedCount++; });
+
+                const pStatus = currentUser.photoStatus[courseId]; const isVerified = checkGpsSessionValid(courseId);
+
+                let statusBadge = `<span class="bg-slate-50 text-slate-400 text-[10px] px-2.5 py-1 rounded-full font-bold border border-slate-100">위치 미인증</span>`;
+                let btnText = '위치 인증 및 미션선택 →'; let btnClass = 'bg-slate-50 text-slate-800 hover:bg-blue-50 hover:text-blue-600';
+
+                if (solvedCount + lockedCount === 4 && pStatus === 'claimed') {
+                    statusBadge = `<span class="bg-emerald-50 text-emerald-600 text-[10px] px-2.5 py-1 rounded-full font-bold border border-emerald-100">🎖️ 전체 올클리어</span>`;
+                    btnText = '모든 미션 완료'; btnClass = 'bg-slate-100 text-slate-400 cursor-not-allowed';
+                } else if (isVerified) {
+                    statusBadge = `<span class="bg-blue-50 text-blue-600 text-[10px] px-2.5 py-1 rounded-full font-bold border border-blue-100">🔓 인증 유지 중</span>`;
+                    btnText = '미션 선택'; 
+                }
+
+                let waitingSubBtnHTML = "";
+                if (pStatus === 'pending') {
+                    waitingSubBtnHTML = `<div class="w-full mt-1.5 text-[11px] font-bold py-2 rounded-xl text-center bg-amber-50 text-amber-600 border border-amber-200 border-dashed animate-pulse">⏳ [심사 대기] 제출된 사진 검수 중...</div>`;
+                }
+
+                let mainTreasureBtnHTML = "";
+                if (!pStatus) {
+                    mainTreasureBtnHTML = `<button disabled class="w-full mt-1.5 bg-slate-50 border border-slate-100 text-slate-400 font-bold py-3 px-4 rounded-xl text-[11px] flex justify-between items-center opacity-60"><div><span class="text-sm grayscale">📦</span> <span>보물상자 (사진 승인 시 오픈)</span></div> <span>🔒</span></button>`;
+                } else if (pStatus === 'pending') {
+                    mainTreasureBtnHTML = `<button disabled class="w-full mt-1.5 bg-slate-50 border border-slate-100 text-slate-400 font-bold py-3 px-4 rounded-xl text-[11px] flex justify-between items-center"><div><span class="text-sm">⏳</span> <span>스태프의 사진 심사 완료 후 활성화</span></div> <span>🔒</span></button>`;
+                } else if (pStatus === 'approved') {
+                    mainTreasureBtnHTML = `<button onclick="triggerDirectTreasureGacha('${courseId}')" class="w-full mt-1.5 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-white font-extrabold py-3 px-4 rounded-xl text-[11px] flex justify-between items-center treasure-glow transform scale-[1.01] transition-finez"><div><span class="text-sm animate-bounce">🎁</span> <span class="text-white">보물상자 스핀 오픈 활성화! (터치 시작)</span></div> <span class="animate-pulse">→</span></button>`;
+                } else if (pStatus === 'claimed') {
+                    const savedGacha = currentUser.photoVerified[courseId] || {};
+                    mainTreasureBtnHTML = `<button disabled class="w-full mt-1.5 bg-slate-800 text-slate-400 font-medium py-3 px-4 rounded-xl text-[11px] flex justify-between items-center shadow-inner"><div><span>💎</span> <span>보상 수령 완료: ${savedGacha.tier} (+${savedGacha.points}P)</span></div> <span>✓</span></button>`;
+                }
+
+                const progressText = `퀴즈 완료: ${solvedCount}/4 문항 ${lockedCount > 0 ? `(잠금 ${lockedCount})` : ''}`;
+                const card = document.createElement("div"); card.className = `p-4 rounded-2xl border border-slate-100 bg-white shadow-sm`;
+                card.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <div><h3 class="font-bold text-slate-900 text-sm tracking-tight">${course.name}</h3><p class="text-[11px] text-slate-400 mt-0.5">${progressText}</p></div>
+                        ${statusBadge}
+                    </div>
+                    <button onclick="openQuizModal('${courseId}')" class="w-full mt-4 text-xs font-semibold py-2.5 rounded-full text-center transition-finez ${btnClass}">${btnText}</button>
+                    ${waitingSubBtnHTML} ${mainTreasureBtnHTML}`;
+                container.appendChild(card);
+            });
+        }
+
+        function triggerDirectTreasureGacha(courseId) {
+            currentBaseCourseId = courseId; const course = coursesDB[courseId];
+            document.getElementById("modal-badge").innerText = `${course.day}일차`;
+            document.getElementById("modal-location").innerText = course.name;
+            document.getElementById("quiz-modal").classList.remove("hidden");
+            startGachaSequence(); 
+        }
+
+        function openQuizModal(courseId) {
+            currentBaseCourseId = courseId; const course = coursesDB[courseId];
+            document.getElementById("modal-badge").innerText = `${course.day}일차`;
+            document.getElementById("modal-location").innerText = course.name;
+            document.getElementById("quiz-modal").classList.remove("hidden");
+
+            document.getElementById("photo-box-preview").src = "";
+            document.getElementById("photo-box-preview").classList.add("hidden");
+            document.getElementById("photo-box-prompt").classList.remove("hidden");
+            document.getElementById("photo-hidden-file").value = "";
+
+            if (timerInterval) clearInterval(timerInterval);
+            if (checkGpsSessionValid(courseId)) { showChoiceSection(); startGpsTimerUpdate(courseId); } else { showLockSection(); }
+        }
+
+        function startGpsTimerUpdate(courseId) {
+            const timerText = document.getElementById("modal-gps-timer");
+            function updateText() {
+                const isMocked = localStorage.getItem("global_mock_location") === "true";
+                if(isMocked) { timerText.innerText = "🚩 위성 시뮬레이터 원격 허용 상태 (시간 무제한)"; return; }
+                const startStamp = locationVerifiedQuizzes[courseId]; if(!startStamp) return;
+                const remaining = 2100000 - (Date.now() - startStamp); 
+                if (remaining <= 0) {
+                    clearInterval(timerInterval); alert("⏳ 유효 기한 만료! 다시 위치 인증을 해주세요.");
+                    showLockSection(); renderQuizList();
+                } else {
+                    const mins = Math.floor(remaining / 60000), secs = Math.floor((remaining % 60000) / 1000);
+                    timerText.innerText = `남은 인증 시간: ${mins}분 ${secs < 10 ? '0' : ''}${secs}초`;
+                }
+            }
+            updateText(); timerInterval = setInterval(updateText, 1000);
+        }
+
+        function closeModal() {
+            if (timerInterval) clearInterval(timerInterval);
+            if (rouletteInterval) clearInterval(rouletteInterval);
+            document.getElementById("quiz-modal").classList.add("hidden");
+            currentBaseCourseId = null; renderQuizList(); 
+        }
+
+        function showLockSection() {
+            document.getElementById("modal-lock-section").classList.remove("hidden");
+            document.getElementById("modal-branch-section").classList.add("hidden");
+            document.getElementById("modal-quiz-nav-section").classList.add("hidden");
+            document.getElementById("modal-quiz-section").classList.add("hidden");
+            document.getElementById("modal-photo-section").classList.add("hidden");
+            document.getElementById("modal-gacha-section").classList.add("hidden");
+        }
+
+        function showChoiceSection() {
+            document.getElementById("modal-lock-section").classList.add("hidden");
+            document.getElementById("modal-branch-section").classList.remove("hidden");
+            document.getElementById("modal-quiz-nav-section").classList.add("hidden");
+            document.getElementById("modal-quiz-section").classList.add("hidden");
+            document.getElementById("modal-photo-section").classList.add("hidden");
+            document.getElementById("modal-gacha-section").classList.add("hidden");
+            
+            const pStatus = currentUser.photoStatus[currentBaseCourseId];
+            const photoBtn = document.getElementById("branch-photo-btn");
+            if (pStatus === 'pending' || pStatus === 'approved' || pStatus === 'claimed') photoBtn.classList.add("hidden");
+            else photoBtn.classList.remove("hidden");
+        }
+
+        function openQuizNavigationDashboard() {
+            document.getElementById("modal-branch-section").classList.add("hidden");
+            document.getElementById("modal-quiz-section").classList.add("hidden");
+            document.getElementById("modal-quiz-nav-section").classList.remove("hidden");
+
+            const grid = document.getElementById("quiz-step-buttons-grid"); grid.innerHTML = "";
+            const subQuizzes = quizzesDB.filter(q => q.course === currentBaseCourseId);
+
+            subQuizzes.forEach((quiz) => {
+                const isSolved = currentUser.solved.includes(quiz.id);
+                const failedAttempts = currentUser.failedAttempts[quiz.id] || 0;
+                const isLocked = failedAttempts >= 2;
+
+                const btn = document.createElement("button");
+                btn.className = "w-full text-left p-3.5 border rounded-xl text-xs font-bold flex justify-between items-center transition-finez";
+                
+                if (isSolved) {
+                    btn.className += "border-lime-200 bg-lime-50 text-lime-700";
+                    btn.innerHTML = `<span>✅ 제 ${quiz.step}단계 문항 (풀이 성공)</span> <span class="font-mono text-[10px] bg-lime-200/60 px-2 py-0.5 rounded">+${quiz.points}P</span>`;
+                } else if (isLocked) {
+                    btn.className += "border-rose-200 bg-rose-50 text-rose-500 cursor-not-allowed";
+                    btn.innerHTML = `<span>🔒 제 ${quiz.step}단계 문항 (기회 상실/잠금)</span> <span class="text-[10px]">❌ 종료</span>`;
+                } else {
+                    btn.className += "border-slate-200 bg-white text-slate-800 hover:bg-slate-50";
+                    btn.innerHTML = `<span>📝 제 ${quiz.step}단계 문항 도전하기 ${failedAttempts === 1 ? '<span class="text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] font-medium ml-1">기회 1회 남음</span>' : ''}</span> <span>공략 →</span>`;
+                    btn.onclick = function() { loadSpecificQuizQuestion(quiz); };
+                }
+                grid.appendChild(btn);
+            });
+            checkAndTriggerTotalScoreReport(subQuizzes);
+        }
+
+        function checkAndTriggerTotalScoreReport(subQuizzes) {
+            let processedCount = 0; let correctCount = 0;
+            subQuizzes.forEach(q => {
+                if (currentUser.solved.includes(q.id)) { processedCount++; correctCount++; }
+                else if ((currentUser.failedAttempts[q.id] || 0) >= 2) { processedCount++; }
+            });
+            if (processedCount === 4 && !currentUser.photoVerified[currentBaseCourseId + "_report_done"]) {
+                currentUser.photoVerified[currentBaseCourseId + "_report_done"] = true;
+                usersDB[currentToken] = currentUser; localStorage.setItem("quiz_users_db", JSON.stringify(usersDB));
+                setTimeout(() => { alert(`🎉 [답사 역사 미션 종료 성적표] \n\n본 코스의 4단계를 모두 마무리하셨습니다! \n★ 총 4문제 중 [ ${correctCount}문제 ] 정답 통과 완료!`); }, 400);
+            }
+        }
+
+        function loadSpecificQuizQuestion(quiz) {
+            currentActiveQuiz = quiz;
+            document.getElementById("modal-quiz-nav-section").classList.add("hidden");
+            document.getElementById("modal-quiz-section").classList.remove("hidden");
+
+            document.getElementById("modal-quiz-step-indicator").innerText = `${quiz.step} / 4 단계 공략 문항`;
+            document.getElementById("modal-question").innerText = quiz.question;
+            
+            const failedCount = currentUser.failedAttempts[quiz.id] || 0;
+            document.getElementById("modal-attempts-left").innerText = `기회: ${2 - failedCount}회`;
+            
+            const hintBox = document.getElementById("modal-hint-box");
+            if (failedCount === 1 && quiz.hint) {
+                document.getElementById("modal-hint-text").innerText = quiz.hint; hintBox.classList.remove("hidden");
+            } else { hintBox.html = ""; hintBox.classList.add("hidden"); }
+
+            const optionsContainer = document.getElementById("modal-options"); optionsContainer.innerHTML = "";
+            quiz.options.forEach(opt => {
+                const btn = document.createElement("button");
+                btn.className = "w-full text-left p-3.5 border border-slate-200 bg-white rounded-xl text-xs font-semibold text-slate-800 flex justify-between items-center shadow-sm transition-finez";
+                btn.innerHTML = `<span>${opt}</span> <span>→</span>`;
+                btn.onclick = function() { handleAnswerSubmit(opt, this); }; optionsContainer.appendChild(btn);
+            });
+
+            // ★ 건너뛰기 로직 보수 완공 ★
+            const skipBtn = document.createElement("button");
+            skipBtn.className = "w-full bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-500 font-bold py-2.5 rounded-xl text-[11px] transition-finez mt-4 text-center block shadow-inner";
+            skipBtn.innerText = "이 문제 건너뛰고 다음 단계 문항 보기 ↩";
+            skipBtn.onclick = function() {
+                if(confirm("이 문항을 건너뛰시겠습니까?")) { openQuizNavigationDashboard(); }
+            };
+            optionsContainer.appendChild(skipBtn);
+        }
+
+        /* ★ [디버깅] 오답 정답 누출 방어 가림막 설계 완공 ★ */
+        function handleAnswerSubmit(selected, btnElement) {
+            const qId = currentActiveQuiz.id; let failedCount = currentUser.failedAttempts[qId] || 0;
+            const optionsContainer = document.getElementById("modal-options");
+            const optionButtons = optionsContainer.getElementsByTagName("button");
+            
+            for(let b of optionButtons) b.disabled = true;
+
+            if (selected === currentActiveQuiz.answer) {
+                btnElement.className = "w-full text-left p-3.5 border-2 border-lime-500 bg-lime-50 rounded-xl text-xs font-bold text-lime-700 flex justify-between items-center shadow-sm transition-finez";
+                currentUser.score += currentActiveQuiz.points; currentUser.solved.push(qId);
+                usersDB[currentToken] = currentUser; localStorage.setItem("quiz_users_db", JSON.stringify(usersDB));
+                updateHeaderUI();
+
+                const nextBtn = document.createElement("button");
+                nextBtn.className = "w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl text-xs shadow-md transition-finez mt-4";
+                nextBtn.innerText = "정답! 다음 문제로 넘어가기 →";
+                nextBtn.onclick = function() { openQuizNavigationDashboard(); }; optionsContainer.appendChild(nextBtn);
+            } else {
+                btnElement.className = "w-full text-left p-3.5 border border-rose-400 bg-rose-50 rounded-xl text-xs font-bold text-rose-700 flex justify-between items-center shadow-sm shake-effect";
+                setTimeout(() => {
+                    failedCount++; currentUser.failedAttempts[qId] = failedCount;
+                    usersDB[currentToken] = currentUser; localStorage.setItem("quiz_users_db", JSON.stringify(usersDB));
+                    if (failedCount >= 2) {
+                        alert(`❌ 기회 소진! 아쉽게도 해당 문항은 정답 실패(잠금) 처리됩니다.`); openQuizNavigationDashboard(); 
+                    } else {
+                        // 정답 유출 코드 일절 없이 알림
+                        alert(`❌ 오답입니다! 하단의 역사 힌트 카드를 확인하고 다시 도전해 보세요.`);
+                        loadSpecificQuizQuestion(currentActiveQuiz); 
+                    }
+                }, 300);
+            }
+        }
+
+        function triggerFilePicker() { document.getElementById("photo-hidden-file").click(); }
+        function loadPhotoPreview(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas'); const MAX_WIDTH = 500;
+                    let width = img.width, height = img.height;
+                    if (width > MAX_WIDTH) { height *= MAX_WIDTH / width; width = MAX_WIDTH; }
+                    canvas.width = width; canvas.height = height;
+                    const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, width, height);
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.6);
+                    const previewImg = document.getElementById("photo-box-preview");
+                    previewImg.src = compressedDataUrl; previewImg.setAttribute("data-base64", compressedDataUrl);
+                    previewImg.classList.remove("hidden"); document.getElementById("photo-box-prompt").classList.add("hidden");
+                }; img.src = e.target.result;
+            }; reader.readAsDataURL(file);
+        }
+
+        function submitPhotoMission() {
+            const previewImg = document.getElementById("photo-box-preview"); const dataUrl = previewImg.getAttribute("data-base64");
+            if (!dataUrl) { alert("사진을 첨부해 주세요!"); return; }
+            currentUser.photoData[currentBaseCourseId] = dataUrl; currentUser.photoStatus[currentBaseCourseId] = 'pending';
+            usersDB[currentToken] = currentUser; localStorage.setItem("quiz_users_db", JSON.stringify(usersDB));
+            alert("사진 전송 성공! 스태프 심사가 완료되면 황금 상자 락이 열립니다."); closeModal();
+        }
+
+        function backToChoice() { showChoiceSection(); }
+
+        function startGachaSequence() {
+            document.getElementById("modal-lock-section").classList.add("hidden");
+            document.getElementById("modal-branch-section").classList.add("hidden");
+            document.getElementById("modal-quiz-nav-section").classList.add("hidden");
+            document.getElementById("modal-quiz-section").classList.add("hidden");
+            document.getElementById("modal-photo-section").classList.add("hidden");
+            document.getElementById("modal-gacha-section").classList.remove("hidden");
+            
+            const rand = Math.random() * 100;
+            if (rand < 1.0) finalRolledReward = gachaTiers[0];
+            else if (rand < 51.0) finalRolledReward = gachaTiers[1];
+            else if (rand < 81.0) finalRolledReward = gachaTiers[2];
+            else if (rand < 91.0) finalRolledReward = gachaTiers[3];
+            else if (rand < 99.0) finalRolledReward = gachaTiers[4];
+            else finalRolledReward = gachaTiers[5];
+
+            const tDisp = document.getElementById("gacha-slot-tier"), pDisp = document.getElementById("gacha-slot-pts");
+            tDisp.className = "text-2xl font-black tracking-tight gacha-roll text-slate-400";
+            let tc = 0; if (rouletteInterval) clearInterval(rouletteInterval);
+            rouletteInterval = setInterval(() => {
+                const mock = gachaTiers[Math.floor(Math.random() * gachaTiers.length)];
+                tDisp.innerText = mock.name; pDisp.innerText = `${Math.floor(Math.random()*120)} PTS`;
+                tc += 60; if(tc >= 1500) {
+                    clearInterval(rouletteInterval); tDisp.innerText = finalRolledReward.name;
+                    tDisp.className = `text-3xl font-extrabold tracking-tight scale-110 border-b border-slate-800 pb-1.5 ${finalRolledReward.color}`;
+                    pDisp.innerText = `${finalRolledReward.points} PTS`;
+                    document.getElementById("gacha-confirm-btn").classList.remove("hidden");
+                }
+            }, 60);
+        }
+
+        function confirmGachaReward() {
+            currentUser.photoVerified[currentBaseCourseId] = { tier: finalRolledReward.name, points: finalRolledReward.points, color: finalRolledReward.color };
+            currentUser.photoStatus[currentBaseCourseId] = 'claimed'; currentUser.score += finalRolledReward.points;
+            usersDB[currentToken] = currentUser; localStorage.setItem("quiz_users_db", JSON.stringify(usersDB));
+            updateHeaderUI(); closeModal();
+        }
+
+        function attemptLocationVerify() {
+            const isMocked = localStorage.getItem("global_mock_location") === "true";
+            if (isMocked) {
+                locationVerifiedQuizzes[currentBaseCourseId] = Date.now(); localStorage.setItem("gps_verified_quizzes", JSON.stringify(locationVerifiedQuizzes));
+                showChoiceSection(); startGpsTimerUpdate(currentBaseCourseId); renderQuizList(); return;
+            }
+            navigator.geolocation.getCurrentPosition((pos) => {
+                locationVerifiedQuizzes[currentBaseCourseId] = Date.now(); localStorage.setItem("gps_verified_quizzes", JSON.stringify(locationVerifiedQuizzes));
+                showChoiceSection(); startGpsTimerUpdate(currentBaseCourseId); renderQuizList();
+            }, (err) => alert("GPS 신호 획득 실패! 현장 요격 신호 장애일 수 있으니 안테나를 확인하거나 스태프에게 원격 마스터 승인을 요청하세요."));
+        }
+
+        let activeAccordionToken = null;
+        function toggleLeaderboardAccordion(token) {
+            activeAccordionToken = (activeAccordionToken === token) ? null : token; renderLeaderboard();
+        }
+
+        function renderLeaderboard() {
+            const listContainer = document.getElementById("leaderboard-list"); if (!listContainer) return;
+            listContainer.innerHTML = "";
+            let sortedUsers = Object.keys(usersDB).map(k => ({token: k, ...usersDB[k]})).sort((a, b) => b.score - a.score);
+
+            if(sortedUsers.length > 0 && document.getElementById("top-team-text")) {
+                document.getElementById("top-team-text").innerText = `${sortedUsers[0].team} (${sortedUsers[0].score} PTS)`;
+            }
+
+            sortedUsers.forEach((user, index) => {
+                let rankLabel = `<span class="text-xs font-extrabold text-slate-400 w-5 text-center">${index + 1}</span>`;
+                if (index === 0) rankLabel = `<span class="bg-blue-50 text-blue-600 text-[10px] font-black px-2 py-0.5 rounded-md">1ST</span>`;
+                if (index === 1) rankLabel = `<span class="bg-slate-100 text-slate-700 text-[10px] font-black px-2 py-0.5 rounded-md">2ND</span>`;
+                
+                const isMe = currentUser && user.token === currentToken; const isExpanded = activeAccordionToken === user.token;
+
+                let receiptHTML = "";
+                if (isExpanded) {
+                    let baseInfoHTML = `<div><p class="text-[10px] font-bold text-blue-600 uppercase tracking-wider">👥 조원 명단 정보</p><p class="text-xs text-slate-700 font-medium mt-0.5 leading-relaxed">${user.members || '미등록'}</p></div>`;
+                    let detailScoreHTML = "";
+                    if (isMe) {
+                        let quizReceipts = "";
+                        user.solved.forEach(qId => {
+                            const quiz = quizzesDB.find(q => q.id === qId);
+                            if(quiz) {
+                                const course = coursesDB[quiz.course];
+                                quizReceipts += `<div class="flex justify-between text-[11px] text-slate-500 py-0.5"><span>📜 퀴즈: ${course ? course.name : '답사지'} (${quiz.step}단계)</span><span class="font-mono text-emerald-600 font-bold">+${quiz.points}P</span></div>`;
+                            }
+                        });
+
+                        let photoReceipts = "";
+                        if(user.photoVerified) {
+                            Object.keys(user.photoVerified).forEach(cId => {
+                                if(cId.endsWith("_report_done")) return;
+                                const cInfo = coursesDB[cId]; const gInfo = user.photoVerified[cId];
+                                if(cInfo && gInfo) photoReceipts += `<div class="flex justify-between text-[11px] text-slate-500 py-0.5"><span>🎁 상자: ${cInfo.name}</span><span class="font-mono text-amber-600 font-bold">+${gInfo.points}P</span></div>`;
+                            });
+                        }
+
+                        let totalReceipts = quizReceipts + photoReceipts;
+                        if(!totalReceipts) totalReceipts = `<div class="text-[11px] text-slate-400 italic py-1">아직 스코어 기록이 없습니다.</div>`;
+                        detailScoreHTML = `<div class="pt-2 border-t border-slate-200/60 mt-1.5"><p class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">🎯 우리조 포인트 획득 세부 출처</p><div class="mt-1 divide-y divide-slate-100/50">${totalReceipts}</div></div>`;
+                    }
+                    receiptHTML = `<div class="mt-2.5 pt-2.5 border-t border-slate-100 bg-slate-50/80 p-3 rounded-xl space-y-2 animate-fade-in">${baseInfoHTML} ${detailScoreHTML}</div>`;
+                }
+
+                const item = document.createElement("div");
+                item.className = `p-4 border-b border-slate-50 last:border-0 transition-finez cursor-pointer ${isMe ? 'bg-blue-50/20' : 'hover:bg-slate-50/40'}`;
+                item.onclick = function() { toggleLeaderboardAccordion(user.token); };
+                item.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center space-x-3">${rankLabel}<span class="text-xs font-bold text-slate-800">${user.team} ${isMe ? '<span class="bg-blue-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded ml-1 animate-pulse">MY</span>' : ''}</span></div>
+                        <div class="flex items-center space-x-1.5"><span class="text-xs font-black text-slate-900">${user.score} PTS</span><span class="text-[10px] text-slate-300">${isExpanded ? '▲' : '▼'}</span></div>
+                    </div>
+                    ${receiptHTML}`;
+                listContainer.appendChild(item);
+            });
+        }
+
+        window.onload = function() { initData(); checkAuthentication(); };
+    </script>
+</body>
+</html>
